@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@tailwindcss/typography": "^0.5.20",
-    "force-graph": "^1.52.0",
+    "force-graph": "^1.52.1",
     "highlight.js": "^11.12.0",
     "markdown-it": "^15.0.3",
     "preact": "^10.29.1",
@@ -18,11 +18,11 @@
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
-    "@tailwindcss/vite": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/markdown-it": "^14.1.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "tailwindcss": "^4.2.2",
     "typescript": "~6.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.1"
   }
 }
