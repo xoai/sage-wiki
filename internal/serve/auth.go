@@ -6,7 +6,9 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -83,6 +85,9 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	}
 	open := map[string]bool{"/healthz": true, "/readyz": true}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !browserRequestAllowed(w, r, len(digests) == 0) {
+			return
+		}
 		if open[r.URL.Path] || len(digests) == 0 {
 			next.ServeHTTP(w, r)
 			return
@@ -99,6 +104,44 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// browserRequestAllowed defends the HTTP surface against a malicious web
+// page in the operator browser. A token-less server reached on a loopback
+// socket only answers loopback Host values (DNS-rebinding defense), and a
+// browser-supplied Origin must match the Host on non-safe methods (blocks
+// cross-site text/plain or form POSTs). Non-browser clients send no Origin.
+func browserRequestAllowed(w http.ResponseWriter, r *http.Request, noAuth bool) bool {
+	if noAuth {
+		if la, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok && isLoopbackHost(la.String()) && !isLoopbackHost(r.Host) {
+			writeErr(w, http.StatusForbidden, "forbidden", "host not allowed")
+			return false
+		}
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+		if origin := r.Header.Get("Origin"); origin != "" {
+			if u, err := url.Parse(origin); err != nil || u.Host != r.Host {
+				writeErr(w, http.StatusForbidden, "forbidden", "origin mismatch")
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// isLoopbackHost reports whether a host or host:port names the loopback
+// interface. An empty Host (HTTP/1.0) is treated as loopback.
+func isLoopbackHost(hostport string) bool {
+	h := hostport
+	if host, _, err := net.SplitHostPort(hostport); err == nil {
+		h = host
+	}
+	h = strings.ToLower(strings.Trim(h, "[]"))
+	if h == "" || h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
 
 // anyTokenMatch compares the presented digest against EVERY candidate
