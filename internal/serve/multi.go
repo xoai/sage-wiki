@@ -131,6 +131,9 @@ func (m *MultiServer) authMiddleware(next http.Handler) http.Handler {
 		digests = append(digests, tokenDigest(t))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !browserRequestAllowed(w, r, len(digests) == 0) {
+			return
+		}
 		if r.URL.Path == "/healthz" || len(digests) == 0 {
 			next.ServeHTTP(w, r)
 			return
